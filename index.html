@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shot Planner</title>
+<style>
+  :root{--bg:#14171c;--panel:#1d2128;--line:#2c323c;--ink:#e8eaed;--muted:#8c95a3;--acc:#f2b134}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;padding-bottom:64px}
+  body.dopen{padding-bottom:230px}
+  header,#music{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line)}
+  .grow{flex:1}.muted{color:var(--muted);font-size:13px}
+  input,textarea{background:#101318;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:inherit;width:100%}
+  textarea{resize:vertical;min-height:120px}
+  input[readonly],textarea[readonly]{border-color:transparent;background:transparent}
+  input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+  .ptitle{font-size:20px;font-weight:600;width:340px;background:none}
+  .btn,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+  .btn:hover,button:hover:not(:disabled){border-color:var(--acc)}
+  button:disabled{opacity:.3;cursor:default}
+  .ro .edit{display:none!important}
+  #music{border-bottom:0;padding-bottom:0}#music input{max-width:420px}
+  #mplayer{display:flex;align-items:center;gap:10px}#mplayer audio{height:36px}#mplayer iframe{border:0;border-radius:6px}
+  #stage{display:flex;align-items:center;justify-content:center;gap:18px;padding:14px 20px 8px}
+  .nav{width:56px;height:56px;border-radius:50%;font-size:28px;padding:0;flex:none}
+  #media{position:relative;width:min(calc(100% - 150px),calc((100vh - 420px)*16/9));min-width:480px;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  #media iframe,#media img{width:100%;height:100%;border:0;object-fit:contain}
+  .empty{color:var(--muted);text-align:center;padding:20px}
+  .vt{position:absolute;top:8px;right:8px;display:flex;gap:4px}.vt button{padding:3px 10px;font-size:13px;background:#000a}.vt .on{background:var(--acc);color:#111;border-color:var(--acc)}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 20px}
+  .tools{display:flex;gap:8px;margin:6px auto 0}
+  .panels{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px auto 0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .panel h3{margin:0 0 10px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:center}
+  .panel h3 .grow{flex:1}.panel h3 button{padding:2px 8px;font-size:12px;text-transform:none;letter-spacing:0}
+  .panel input[data-f=title]{font-size:17px;font-weight:600;margin-bottom:8px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .grid label{font-size:12px;color:var(--muted)}.grid input{margin-top:3px;color:var(--ink)}
+  #drawer{position:fixed;left:0;right:0;bottom:0;background:#0e1115;border-top:1px solid var(--line);z-index:5}
+  #dtoggle{width:100%;border:0;border-radius:0;background:none;text-align:left;padding:10px 20px}
+  #strip{display:none;gap:10px;overflow-x:auto;padding:4px 20px 14px}.dopen #strip{display:flex}
+  .tile{flex:none;width:168px;cursor:pointer;border:2px solid transparent;border-radius:8px;background:var(--panel);overflow:hidden}
+  .tile.on{border-color:var(--acc)}
+  .tile .th{aspect-ratio:16/9;background:#000 center/cover;display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--muted)}
+  .tile .lb{padding:4px 8px;font-size:12px;display:flex;justify-content:space-between;gap:6px}
+  .tile .lb span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--acc);color:#111;padding:8px 16px;border-radius:8px;display:none;z-index:9}
+  select{background:#101318;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px;font:inherit}
+  .acc{background:var(--acc)!important;color:#111!important;border-color:var(--acc)!important}
+  #tl{margin-top:16px}#tlToggle{width:100%;text-align:left}
+  .tlbar{position:relative;display:flex;height:46px;background:repeating-linear-gradient(45deg,#181c22,#181c22 6px,#1d2128 6px,#1d2128 12px);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer}
+  .seg{height:100%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#111;border-right:2px solid var(--bg);overflow:hidden;position:relative}
+  .seg.on{outline:3px solid #fff;outline-offset:-3px}
+  .seg.warn::after{content:"\26A0";position:absolute;top:1px;right:3px;font-size:11px}
+  #mark{position:absolute;top:0;bottom:0;width:2px;background:#ff4d4d;z-index:3}
+  #head{position:absolute;top:0;bottom:0;width:2px;background:#fff;z-index:4;pointer-events:none;display:none}
+  .tlrow{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}.tlrow input{width:100px}
+  .ok{color:#6fd08c}.bad{color:#ff7b7b}
+  #tlWarn div{margin-top:4px;font-size:13px;color:#e0b25a}
+  #cap{position:absolute;left:0;right:0;bottom:0;padding:10px 14px;background:linear-gradient(transparent,#000d);font-size:14px}#cap b{font-size:17px}
+  #sk{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);width:min(1000px,96%);padding:14px;max-height:96vh;overflow:auto}
+  #sk::backdrop{background:#000a}
+  .skbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .skbar button[aria-pressed=true]{background:var(--acc);color:#111;border-color:var(--acc)}
+  .skbar input[type=color]{width:42px;height:34px;padding:2px}.skbar input[type=range]{width:100px}
+  .cwrap{position:relative}.cwrap canvas{width:100%;display:block;background:#fff;border-radius:6px;touch-action:none;cursor:crosshair}
+  .thirds{position:absolute;inset:0;pointer-events:none;display:none;background:linear-gradient(#0006,#0006) 33.33% 0/1px 100% no-repeat,linear-gradient(#0006,#0006) 66.66% 0/1px 100% no-repeat,linear-gradient(#0006,#0006) 0 33.33%/100% 1px no-repeat,linear-gradient(#0006,#0006) 0 66.66%/100% 1px no-repeat}
+</style>
+</head>
+<body>
+<header>
+  <span id="projBox" style="display:flex;gap:8px;align-items:center">
+    <select id="projSel" aria-label="Project" style="max-width:200px"></select>
+    <button class="edit" id="pNew">New</button><button class="edit" id="pDel">Delete</button>
+  </span>
+  <input id="ptitle" class="ptitle" placeholder="Project title">
+  <span class="muted" id="total"></span>
+  <span class="grow"></span>
+  <button id="modeBtn">View mode</button>
+  <button id="exportBtn">Export</button>
+  <label class="btn edit">Import<input type="file" id="importF" accept=".json" hidden></label>
+</header>
+<div id="music">
+  <span>♪</span>
+  <span class="edit grow" style="display:flex;gap:8px;align-items:center">
+    <input id="msrc" placeholder="Soundtrack: YouTube link, or audio file path/URL (e.g. music/theme.mp3)">
+    <label class="btn">Audio file<input type="file" id="mfile" accept="audio/*" hidden></label>
+  </span>
+  <div id="mplayer"></div>
+</div>
+
+<section id="stage">
+  <button class="nav" id="prev" aria-label="Previous shot">‹</button>
+  <div id="media"></div>
+  <button class="nav" id="next" aria-label="Next shot">›</button>
+</section>
+
+<div class="wrap edit tools">
+  <label class="btn">Upload image<input type="file" id="imgF" accept="image/*" hidden></label>
+  <button id="rmImg">Remove image</button>
+  <button id="skNew">Draw sketch</button><button id="skEdit">Edit image</button>
+  <input data-f="yt.url" placeholder="YouTube link (optional)">
+  <input data-f="yt.start" id="ystart" placeholder="Start 1:23" style="width:110px">
+  <input data-f="yt.end" placeholder="End 1:40" style="width:110px">
+  <button id="replay">Replay cut</button>
+</div>
+
+<section class="wrap panels">
+  <div class="panel">
+    <h3>Shot <span id="num"></span><span class="grow"></span>
+      <input type="color" id="shotColor" class="edit" title="Shot color" style="width:32px;height:24px;padding:0;border:0;background:none"><button class="edit" id="dup">Duplicate</button><button class="edit" id="del">Delete</button></h3>
+    <input data-f="title" placeholder="Shot title">
+    <textarea data-f="text" placeholder="Description, dialogue, directions for the team…"></textarea>
+  </div>
+  <div class="panel">
+    <h3>Shot info</h3>
+    <div class="grid" id="info"></div>
+  </div>
+</section>
+
+<section class="wrap" id="tl">
+  <button id="tlToggle">&#9656; Timeline <span class="muted" id="tlSum"></span></button>
+  <div id="tlBody" hidden>
+    <div class="tlrow">
+      <label class="muted">Target length <input id="tTarget" placeholder="3:20"></label>
+      <button class="edit" id="useSong">Use song length</button>
+      <button id="tlPlay">&#9654; Play</button><button id="tlStop">&#9632; Stop</button>
+      <span class="muted" id="tlTime"></span><span class="grow"></span><span id="tlFill"></span>
+    </div>
+    <div class="tlbar" id="tlBar"></div>
+    <div id="tlWarn"></div>
+  </div>
+</section>
+
+<div id="drawer">
+  <button id="dtoggle">▲ Shots <span class="muted" id="dcount"></span></button>
+  <div id="strip"></div>
+</div>
+<datalist id="sizes"><option>ECU</option><option>CU</option><option>MCU</option><option>MS</option><option>MLS</option><option>LS</option><option>ELS</option></datalist>
+<datalist id="moves"><option>Static</option><option>Pan</option><option>Tilt</option><option>Dolly</option><option>Handheld</option><option>Gimbal</option><option>Drone</option><option>Zoom</option></datalist>
+<dialog id="sk">
+  <div class="skbar" id="skTools">
+    <button data-t="pen" aria-pressed="true">Pen</button><button data-t="erase" aria-pressed="false">Eraser</button><button data-t="line" aria-pressed="false">Line</button><button data-t="arrow" aria-pressed="false">Arrow</button><button data-t="rect" aria-pressed="false">Box</button><button data-t="oval" aria-pressed="false">Oval</button><button data-t="text" aria-pressed="false">Text</button><button data-t="person" aria-pressed="false">Person</button>
+    <input type="color" id="skColor" value="#111111" title="Color"><input type="range" id="skSize" min="1" max="24" value="4" title="Size">
+    <button id="skUndo">Undo</button><button id="skClear">Clear</button><button id="skGrid">Thirds grid</button>
+    <span class="grow"></span><button id="skCancel">Cancel</button><button id="skSave" class="acc">Save to shot</button>
+  </div>
+  <div class="cwrap"><canvas id="skCanvas" width="1280" height="720"></canvas><div class="thirds" id="thirds"></div></div>
+</dialog>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const KEY = "shotplanner", KEY2 = "shotplanner2";
+const INFO = [["duration","Duration (s)"],["camera","Camera"],["lens","Lens"],["size","Shot size","sizes"],["angle","Angle"],["movement","Movement","moves"],["audio","Audio / music cue"],["location","Location"]];
+const uid = () => Math.random().toString(36).slice(2,9);
+const blank = () => ({id:uid(), title:"", text:"", img:"", view:"", color:"", yt:{url:"",id:"",start:"",end:""}, info:{}});
+let S = null, DB = {cur:0, list:[]}, TL = {on:false, t:0, off:0, t0:0, raf:0, gap:false}, cur = 0, RO = false, REMOTE = false, localAudio = null, saveT, dragI = null;
+
+function norm(d){
+  const o = {id:d.id||uid(), title:d.title||"", target:d.target||"", music:{src:(d.music&&d.music.src)||""}, shots:[]};
+  (d.shots||[]).forEach(s => { const b = blank(); o.shots.push(Object.assign(b, s, {yt:Object.assign(b.yt, s.yt||{}), info:s.info||{}})); });
+  if(!o.shots.length) o.shots.push(blank());
+  return o;
+}
+function toast(m){ const t = $("toast"); t.textContent = m; t.style.display = "block"; setTimeout(() => t.style.display = "none", 3500); }
+function save(){
+  if(REMOTE) return;
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { try { localStorage.setItem(KEY2, JSON.stringify(DB)); } catch(e){ toast("Browser storage is full. Export your project to keep it safe."); } }, 300);
+}
+const get = (o,p) => p.split(".").reduce((x,k) => x && x[k], o);
+function setp(o,p,v){ const a = p.split("."), l = a.pop(); a.reduce((x,k) => x[k] || (x[k] = {}), o)[l] = v; }
+const tsec = v => { v = String(v||"").trim(); if(!v) return null; if(v.includes(":")){ const p = v.split(":").map(Number); return p.some(isNaN) ? null : p.reduce((a,b) => a*60+b, 0); } const n = Number(v); return isNaN(n) ? null : Math.round(n); };
+const mmss = n => Math.floor(n/60) + ":" + String(Math.round(n%60)).padStart(2,"0");
+const ytId = u => { const m = String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : ""; };
+const ytT = u => { const m = String(u).match(/[?&](?:t|start)=(\d+)/); return m ? +m[1] : null; };
+function ytSrc(y, ap){
+  let q = "rel=0&modestbranding=1"; const a = tsec(y.start), b = tsec(y.end);
+  if(a != null) q += "&start=" + a; if(b != null) q += "&end=" + b; if(ap) q += "&autoplay=1"; if(ap === "play") q += "&mute=1";
+  return "https://www.youtube.com/embed/" + y.id + "?" + q;
+}
+
+function renderMedia(ap){
+  if(TL.on && TL.gap){ $("media").innerHTML = cap(); return; }
+  const s = S.shots[cur], hasI = !!s.img, hasY = !!s.yt.id;
+  let v = s.view; if(!(v==="img" && hasI) && !(v==="yt" && hasY)) v = hasY ? "yt" : "img";
+  let h = v === "yt" ? `<iframe src="${ytSrc(s.yt, ap)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
+    : hasI ? `<img src="${s.img}" alt="">`
+    : `<div class="empty">${RO ? "No media for this shot" : "Drop, paste (Ctrl+V) or upload an image<br>or add a YouTube link below"}</div>`;
+  if(hasI && hasY) h += `<div class="vt"><button data-v="img" class="${v==="img"?"on":""}">Image</button><button data-v="yt" class="${v==="yt"?"on":""}">Video</button></div>`;
+  if(TL.on) h += cap();
+  $("media").innerHTML = h;
+}
+function strip(){
+  $("strip").innerHTML = S.shots.map((s,i) => {
+    const th = s.img ? `background-image:url(${s.img})` : s.yt.id ? `background-image:url(https://img.youtube.com/vi/${s.yt.id}/mqdefault.jpg)` : "";
+    const d = parseFloat(s.info.duration);
+    return `<div class="tile ${i===cur?"on":""}" data-i="${i}" draggable="${!RO}" style="border-top:4px solid ${col(i)}"><div class="th" style="${th}">${th ? "" : i+1}</div><div class="lb"><span>${i+1}. ${esc(s.title||"Untitled")}</span><span>${d ? d+"s" : ""}</span></div></div>`;
+  }).join("") + (RO ? "" : `<div class="tile" id="addTile"><div class="th">+</div><div class="lb"><span>Add shot</span></div></div>`);
+}
+function stats(){
+  const sum = S.shots.reduce((a,s) => a + (parseFloat(s.info.duration) || 0), 0);
+  $("total").textContent = S.shots.length + (S.shots.length === 1 ? " shot" : " shots") + " · " + mmss(sum) + " runtime";
+  $("dcount").textContent = "(" + S.shots.length + ")";
+  renderTL();
+}
+function music(ap, off){
+  const src = S.music.src || ""; $("msrc").value = src;
+  const id = ytId(src); let h = "";
+  if(localAudio) h = `<audio controls src="${localAudio.url}"></audio><span class="muted">${esc(localAudio.name)} (this session only)</span>`;
+  else if(id){ const st = (ytT(src) || 0) + Math.floor(off || 0); h = `<iframe width="220" height="124" src="https://www.youtube.com/embed/${id}?rel=0${st ? "&start="+st : ""}${ap ? "&autoplay=1" : ""}" allow="autoplay; encrypted-media" allowfullscreen></iframe>`; }
+  else if(src) h = `<audio controls src="${esc(src)}"></audio>`;
+  $("mplayer").innerHTML = h;
+}
+function renderAll(ap){
+  const s = S.shots[cur], last = cur === S.shots.length - 1;
+  document.body.classList.toggle("ro", RO);
+  $("ptitle").value = S.title; $("ptitle").readOnly = RO; $("msrc").readOnly = RO;
+  document.querySelectorAll("[data-f]").forEach(el => { el.value = get(s, el.dataset.f) || ""; el.readOnly = RO; });
+  $("num").textContent = (cur+1) + " / " + S.shots.length;
+  $("prev").disabled = cur === 0;
+  $("next").textContent = last && !RO ? "+" : "›"; $("next").disabled = last && RO;
+  $("modeBtn").textContent = RO ? "Edit mode" : "View mode";
+  $("shotColor").value = col(cur); $("tTarget").value = S.target; $("tTarget").readOnly = RO;
+  renderMedia(ap); strip(); stats();
+}
+function go(i){ cur = Math.max(0, Math.min(S.shots.length-1, i)); renderAll(); }
+function addShot(){ S.shots.push(blank()); cur = S.shots.length - 1; save(); renderAll(); document.querySelector("[data-f=title]").focus(); }
+function setImage(f){
+  if(!f || !f.type.startsWith("image/") || RO) return;
+  const r = new FileReader();
+  r.onload = () => { const im = new Image(); im.onload = () => {
+    const k = Math.min(1, 1280 / im.width), c = document.createElement("canvas");
+    c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    const s = S.shots[cur]; s.img = c.toDataURL("image/jpeg", .82); s.view = "img"; save(); renderMedia(); strip();
+  }; im.src = r.result; };
+  r.readAsDataURL(f);
+}
+
+// ---- events ----
+document.addEventListener("input", e => {
+  const f = e.target.dataset && e.target.dataset.f; if(!f || RO) return;
+  setp(S.shots[cur], f, e.target.value);
+  if(f === "title" || f.startsWith("info.")){ strip(); stats(); }
+  save();
+});
+document.addEventListener("change", e => {
+  const f = e.target.dataset && e.target.dataset.f; if(!f || RO) return;
+  const s = S.shots[cur];
+  if(f === "yt.url"){
+    s.yt.id = ytId(e.target.value); const t = ytT(e.target.value);
+    if(t != null && !s.yt.start){ s.yt.start = String(t); $("ystart").value = String(t); }
+    if(s.yt.id) s.view = "yt"; renderMedia(); strip();
+  } else if(f === "yt.start" || f === "yt.end") renderMedia();
+  save();
+});
+$("ptitle").oninput = e => { if(!RO){ S.title = e.target.value; save(); projSel(); } };
+$("prev").onclick = () => go(cur - 1);
+$("next").onclick = () => cur === S.shots.length - 1 ? (RO || addShot()) : go(cur + 1);
+$("dtoggle").onclick = () => { document.body.classList.toggle("dopen"); $("dtoggle").firstChild.textContent = document.body.classList.contains("dopen") ? "▼ Shots " : "▲ Shots "; };
+$("modeBtn").onclick = () => { RO = !RO; renderAll(); };
+$("replay").onclick = () => renderMedia(true);
+$("rmImg").onclick = () => { S.shots[cur].img = ""; save(); renderMedia(); strip(); };
+$("imgF").onchange = e => setImage(e.target.files[0]);
+$("dup").onclick = () => { const c = JSON.parse(JSON.stringify(S.shots[cur])); c.id = blank().id; c.title += " (copy)"; S.shots.splice(cur+1, 0, c); cur++; save(); renderAll(); };
+$("del").onclick = () => {
+  if(S.shots.length < 2) return toast("A project needs at least one shot.");
+  if(confirm("Delete this shot?")){ S.shots.splice(cur, 1); cur = Math.min(cur, S.shots.length-1); save(); renderAll(); }
+};
+$("media").onclick = e => { const b = e.target.closest("[data-v]"); if(b){ S.shots[cur].view = b.dataset.v; save(); renderMedia(); } };
+$("media").addEventListener("dragover", e => e.preventDefault());
+$("media").addEventListener("drop", e => { e.preventDefault(); setImage(e.dataTransfer.files[0]); });
+document.addEventListener("paste", e => {
+  if(RO) return;
+  const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => i.type.startsWith("image/"));
+  if(it){ e.preventDefault(); setImage(it.getAsFile()); }
+});
+$("strip").onclick = e => {
+  if(e.target.closest("#addTile")) return addShot();
+  const t = e.target.closest("[data-i]"); if(t) go(+t.dataset.i);
+};
+$("strip").addEventListener("dragstart", e => { const t = e.target.closest("[data-i]"); if(t) dragI = +t.dataset.i; });
+$("strip").addEventListener("dragover", e => e.preventDefault());
+$("strip").addEventListener("drop", e => {
+  e.preventDefault(); const t = e.target.closest("[data-i]");
+  if(!t || dragI == null || RO) return;
+  const to = +t.dataset.i, m = S.shots.splice(dragI, 1)[0]; S.shots.splice(to, 0, m);
+  cur = to; dragI = null; save(); renderAll();
+});
+document.addEventListener("keydown", e => {
+  if(/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if(e.key === " " && !$("tlBody").hidden && document.activeElement.tagName !== "BUTTON"){ e.preventDefault(); $("tlPlay").click(); return; }
+  if(e.key === "ArrowLeft") go(cur - 1);
+  if(e.key === "ArrowRight" && cur < S.shots.length - 1) go(cur + 1);
+});
+$("msrc").onchange = e => { if(RO) return; S.music.src = e.target.value.trim(); localAudio = null; save(); music(); };
+$("mfile").onchange = e => { const f = e.target.files[0]; if(f){ localAudio = {url:URL.createObjectURL(f), name:f.name}; music(); } };
+$("exportBtn").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type:"application/json"}));
+  a.download = (S.title || "shot-plan").replace(/[^\w-]+/g, "_") + ".json"; a.click();
+};
+$("importF").onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => { try { DB.list.push(norm(JSON.parse(r.result))); openProj(DB.list.length - 1); toast("Imported as a new project."); } catch(x){ toast("That file is not a valid project."); } };
+  r.readAsText(f);
+};
+
+// ---- colors, timeline, projects, sketch ----
+function hsl2hex(h,s,l){ s/=100; l/=100; const k=n=>(n+h/30)%12, a=s*Math.min(l,1-l), f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1))); return "#"+[f(0),f(8),f(4)].map(x=>Math.round(255*x).toString(16).padStart(2,"0")).join(""); }
+const col = i => S.shots[i].color || hsl2hex((i*137.5)%360, 62, 58);
+$("shotColor").oninput = e => { S.shots[cur].color = e.target.value; save(); strip(); stats(); };
+
+const durOf = s => parseFloat(s.info.duration) || 0;
+const sumDur = () => S.shots.reduce((a,s) => a + durOf(s), 0);
+const targetSec = () => tsec(S.target) || 0;
+const tlLen = () => Math.max(targetSec(), sumDur());
+function shotAt(t){ let a = 0; for(let i = 0; i < S.shots.length; i++){ const d = durOf(S.shots[i]); if(t >= a && t < a + d) return i; a += d; } return -1; }
+const fkey = s => { const k = [s.info.size, s.info.angle, s.info.movement, s.info.location].map(x => String(x||"").trim().toLowerCase()); return k.filter(Boolean).length >= 2 ? k.join("|") : ""; };
+const mkey = s => s.yt.id ? "y" + s.yt.id + "@" + (tsec(s.yt.start) || 0) : s.img ? "i" + s.img : "";
+function cap(){
+  if(TL.gap) return `<div id="cap"><b>No shot planned here</b><br><span class="muted">Add shots or lengthen them to fill this time.</span></div>`;
+  const s = S.shots[cur], i = s.info, spec = [i.size, i.angle, i.movement, i.camera, i.lens, i.audio].filter(Boolean).join(" · ");
+  return `<div id="cap"><b>${cur+1}. ${esc(s.title || "Untitled")}</b>${i.duration ? " · " + esc(i.duration) + "s" : ""}<br>${esc(spec)}</div>`;
+}
+function warnings(){
+  const w = [], bad = new Set(), seen = {}, seenM = {}, sh = S.shots;
+  sh.forEach((s,i) => {
+    const k = fkey(s), m = mkey(s);
+    if(i && k && k === fkey(sh[i-1])){ w.push("Shots " + i + " and " + (i+1) + " use the same framing (" + k.split("|").filter(Boolean).join(" · ") + ") back to back."); bad.add(i); bad.add(i-1); }
+    else if(k && seen[k] != null){ w.push("Shot " + (i+1) + " repeats the framing of shot " + (seen[k]+1) + "."); bad.add(i); }
+    if(m && seenM[m] != null){ w.push("Shot " + (i+1) + " reuses the same media as shot " + (seenM[m]+1) + "."); bad.add(i); }
+    if(k && seen[k] == null) seen[k] = i; if(m && seenM[m] == null) seenM[m] = i;
+  });
+  return {w, bad};
+}
+function renderTL(){
+  const L = tlLen(), T = targetSec(), sum = sumDur(), nod = S.shots.filter(s => !durOf(s)).length, {w, bad} = warnings();
+  $("tlSum").textContent = L ? "· " + mmss(sum) + (T ? " of " + mmss(T) : "") : "";
+  if(!L){ $("tlBar").innerHTML = ""; $("tlFill").textContent = ""; $("tlWarn").innerHTML = "<div>Give your shots a duration (Shot info) or set a target length to see the timeline.</div>"; return; }
+  let h = "";
+  S.shots.forEach((s,i) => { const d = durOf(s); if(d) h += `<div class="seg ${i===cur?"on":""} ${bad.has(i)?"warn":""}" style="width:${100*d/L}%;background:${col(i)}" title="${i+1}. ${esc(s.title || "Untitled")} (${d}s)">${i+1}</div>`; });
+  if(T && T < L) h += `<div id="mark" style="left:${100*T/L}%" title="Target end"></div>`;
+  $("tlBar").innerHTML = h + `<div id="head"></div>`;
+  const diff = T ? sum - T : 0;
+  $("tlFill").innerHTML = !T ? `<span class="muted">${mmss(sum)} planned</span>` : Math.abs(diff) < .5 ? `<span class="ok">Fills the target exactly</span>` : diff < 0 ? `<span class="bad">${mmss(-diff)} short of the target (${Math.round(100*sum/T)}% filled)</span>` : `<span class="bad">${mmss(diff)} over the target</span>`;
+  $("tlWarn").innerHTML = (nod ? `<div>${nod} shot(s) have no duration and are not shown.</div>` : "") + w.slice(0,8).map(x => `<div>⚠ ${esc(x)}</div>`).join("") + (w.length > 8 ? `<div>…and ${w.length-8} more.</div>` : "");
+}
+function musicPlay(t){ const a = $("mplayer").querySelector("audio"); if(a){ a.currentTime = t; a.play().catch(() => {}); } else if(ytId(S.music.src) && !localAudio) music(true, t); }
+function musicStop(){ const a = $("mplayer").querySelector("audio"); if(a) a.pause(); else if(ytId(S.music.src)) music(); }
+function tlTick(){
+  if(!TL.on) return;
+  TL.t = TL.off + (performance.now() - TL.t0) / 1000;
+  const L = tlLen(); if(TL.t >= L){ stopTL(); return toast("Timeline finished."); }
+  const i = shotAt(TL.t), gap = i < 0;
+  if(gap !== TL.gap || (!gap && i !== cur)){ TL.gap = gap; if(!gap) cur = i; renderAll("play"); }
+  const hd = $("head"); if(hd){ hd.style.display = "block"; hd.style.left = (100 * TL.t / L) + "%"; }
+  $("tlTime").textContent = mmss(TL.t) + " / " + mmss(L);
+  TL.raf = requestAnimationFrame(tlTick);
+}
+function startTL(t){
+  if(!tlLen()) return toast("Add shot durations or a target length first.");
+  cancelAnimationFrame(TL.raf);
+  TL.on = true; TL.off = t || 0; TL.t0 = performance.now(); $("tlPlay").innerHTML = "&#10074;&#10074; Pause";
+  const i = shotAt(TL.off); TL.gap = i < 0; if(i >= 0) cur = i;
+  renderAll("play"); musicPlay(TL.off); tlTick();
+}
+function pauseTL(){ TL.on = false; cancelAnimationFrame(TL.raf); TL.off = TL.t; $("tlPlay").innerHTML = "&#9654; Play"; musicStop(); renderAll(); }
+function stopTL(){ TL.on = false; cancelAnimationFrame(TL.raf); TL.t = TL.off = 0; TL.gap = false; $("tlPlay").innerHTML = "&#9654; Play"; $("tlTime").textContent = ""; musicStop(); renderAll(); }
+$("tlPlay").onclick = () => TL.on ? pauseTL() : startTL(TL.off);
+$("tlStop").onclick = stopTL;
+$("tlToggle").onclick = () => { const b = $("tlBody"); b.hidden = !b.hidden; $("tlToggle").firstChild.textContent = b.hidden ? "▸ Timeline " : "▾ Timeline "; if(!b.hidden) renderTL(); };
+$("tTarget").oninput = e => { if(!RO){ S.target = e.target.value; save(); renderTL(); } };
+$("useSong").onclick = () => {
+  const a = $("mplayer").querySelector("audio");
+  if(a && isFinite(a.duration)){ S.target = mmss(a.duration); $("tTarget").value = S.target; save(); renderTL(); }
+  else toast("Load an audio file or URL first. A YouTube song length cannot be read, so type it in.");
+};
+$("tlBar").onclick = e => {
+  const r = $("tlBar").getBoundingClientRect(), L = tlLen(); if(!L) return;
+  const t = Math.max(0, Math.min(L - .01, (e.clientX - r.left) / r.width * L));
+  if(TL.on) return startTL(t);
+  TL.off = TL.t = t; const i = shotAt(t); if(i >= 0) go(i);
+  const hd = $("head"); if(hd){ hd.style.display = "block"; hd.style.left = (100 * t / L) + "%"; }
+  $("tlTime").textContent = mmss(t) + " / " + mmss(L);
+};
+
+function projSel(){ $("projSel").innerHTML = DB.list.map((p,i) => `<option value="${i}" ${i===DB.cur?"selected":""}>${esc(p.title || "Untitled project")}</option>`).join(""); }
+function openProj(i){ stopTL(); DB.cur = i; S = DB.list[i]; cur = 0; localAudio = null; save(); projSel(); renderAll(); music(); }
+$("projSel").onchange = e => openProj(+e.target.value);
+$("pNew").onclick = () => { DB.list.push(norm({})); openProj(DB.list.length - 1); $("ptitle").focus(); };
+$("pDel").onclick = () => {
+  if(DB.list.length < 2) return toast("You need at least one project.");
+  if(confirm("Delete project \u201c" + (S.title || "Untitled project") + "\u201d and all its shots?")){ DB.list.splice(DB.cur, 1); openProj(Math.max(0, DB.cur - 1)); }
+};
+
+const SK = {tool:"pen", stack:[], down:false, x0:0, y0:0, snap:null};
+const cv = $("skCanvas"), cx = cv.getContext("2d", {willReadFrequently:true});
+function skOpen(withImg){
+  cx.fillStyle = "#fff"; cx.fillRect(0, 0, 1280, 720); SK.stack = [];
+  const s = S.shots[cur];
+  if(withImg && s.img){ const im = new Image(); im.onload = () => { const k = Math.min(1280/im.width, 720/im.height), w = im.width*k, h = im.height*k; cx.drawImage(im, (1280-w)/2, (720-h)/2, w, h); $("sk").showModal(); }; im.src = s.img; }
+  else $("sk").showModal();
+}
+const skPush = () => { SK.stack.push(cx.getImageData(0, 0, 1280, 720)); if(SK.stack.length > 12) SK.stack.shift(); };
+const skPos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * 1280 / r.width, (e.clientY - r.top) * 720 / r.height]; };
+function skStyle(){ cx.strokeStyle = cx.fillStyle = SK.tool === "erase" ? "#ffffff" : $("skColor").value; cx.lineWidth = +$("skSize").value * (SK.tool === "erase" ? 3 : 1); cx.lineCap = cx.lineJoin = "round"; }
+function skShape(a, b, c, d){
+  cx.beginPath();
+  if(SK.tool === "line" || SK.tool === "arrow"){
+    cx.moveTo(a, b); cx.lineTo(c, d); cx.stroke();
+    if(SK.tool === "arrow"){ const an = Math.atan2(d-b, c-a), h = 14 + cx.lineWidth * 2; cx.beginPath(); cx.moveTo(c, d); cx.lineTo(c - h*Math.cos(an-.45), d - h*Math.sin(an-.45)); cx.lineTo(c - h*Math.cos(an+.45), d - h*Math.sin(an+.45)); cx.closePath(); cx.fill(); }
+  } else if(SK.tool === "rect") cx.strokeRect(a, b, c-a, d-b);
+  else if(SK.tool === "oval"){ cx.ellipse((a+c)/2, (b+d)/2, Math.abs(c-a)/2, Math.abs(d-b)/2, 0, 0, 7); cx.stroke(); }
+}
+function skPerson(x, y){ const u = 30 + (+$("skSize").value) * 4; cx.beginPath(); cx.arc(x, y - u*1.25, u*.4, 0, 7); cx.fill(); cx.beginPath(); cx.moveTo(x - u*.8, y + u*.9); cx.lineTo(x - u*.55, y - u*.7); cx.lineTo(x + u*.55, y - u*.7); cx.lineTo(x + u*.8, y + u*.9); cx.closePath(); cx.fill(); }
+cv.onpointerdown = e => {
+  cv.setPointerCapture(e.pointerId); const [x, y] = skPos(e); skPush(); skStyle();
+  if(SK.tool === "text"){ const t = prompt("Text"); if(t){ cx.font = (+$("skSize").value * 4 + 14) + "px system-ui"; cx.fillText(t, x, y); } return; }
+  if(SK.tool === "person") return skPerson(x, y);
+  SK.down = true; SK.x0 = x; SK.y0 = y; SK.snap = cx.getImageData(0, 0, 1280, 720);
+  if(SK.tool === "pen" || SK.tool === "erase"){ cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + .01, y); cx.stroke(); }
+};
+cv.onpointermove = e => {
+  if(!SK.down) return; const [x, y] = skPos(e);
+  if(SK.tool === "pen" || SK.tool === "erase"){ cx.beginPath(); cx.moveTo(SK.x0, SK.y0); cx.lineTo(x, y); cx.stroke(); SK.x0 = x; SK.y0 = y; return; }
+  cx.putImageData(SK.snap, 0, 0); skStyle(); skShape(SK.x0, SK.y0, x, y);
+};
+cv.onpointerup = () => { SK.down = false; };
+$("skTools").onclick = e => { const b = e.target.closest("[data-t]"); if(!b) return; SK.tool = b.dataset.t; document.querySelectorAll("#skTools [data-t]").forEach(x => x.setAttribute("aria-pressed", x === b)); };
+$("skUndo").onclick = () => { const s = SK.stack.pop(); if(s) cx.putImageData(s, 0, 0); };
+$("skClear").onclick = () => { skPush(); cx.fillStyle = "#fff"; cx.fillRect(0, 0, 1280, 720); };
+$("skGrid").onclick = () => { const g = $("thirds"); g.style.display = g.style.display === "block" ? "none" : "block"; };
+$("skCancel").onclick = () => $("sk").close();
+$("skSave").onclick = () => { const s = S.shots[cur]; s.img = cv.toDataURL("image/jpeg", .85); s.view = "img"; save(); renderMedia(); strip(); renderTL(); $("sk").close(); };
+$("sk").addEventListener("keydown", e => { if((e.ctrlKey || e.metaKey) && e.key === "z"){ e.preventDefault(); $("skUndo").click(); } });
+$("skNew").onclick = () => skOpen(false);
+$("skEdit").onclick = () => skOpen(true);
+
+// ---- start ----
+(async function(){
+  const p = new URLSearchParams(location.search).get("view");
+  if(p){
+    try { DB.list = [norm(await (await fetch(p)).json())]; REMOTE = true; RO = true; $("modeBtn").style.display = "none"; $("projBox").style.display = "none"; }
+    catch(e){ toast("Could not load the shared plan."); }
+  } else {
+    try {
+      const raw2 = localStorage.getItem(KEY2), raw = localStorage.getItem(KEY);
+      if(raw2){ const d = JSON.parse(raw2); DB.list = (d.list || []).map(norm); DB.cur = d.cur || 0; }
+      else if(raw) DB.list = [norm(JSON.parse(raw))];
+    } catch(e){}
+  }
+  if(!DB.list.length) DB.list = [norm({})];
+  DB.cur = Math.min(DB.cur, DB.list.length - 1); S = DB.list[DB.cur];
+  INFO.forEach(([k,l,list]) => $("info").insertAdjacentHTML("beforeend", `<label>${l}<input data-f="info.${k}" ${list ? `list="${list}"` : ""}></label>`));
+  projSel(); renderAll(); music();
+})();
+</script>
+</body>
+</html>
